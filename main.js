@@ -254,7 +254,7 @@ document.getElementById('startBtn').addEventListener('click', start);
 /* --------------------------------------------------------------------- loop */
 function frame() {
   const now = performance.now() / 1000;
-  const t = started ? now - startedAt : 0;
+  const t = window.__freezeT !== undefined ? window.__freezeT : (started ? now - startedAt : 0);
   const reveal = smooth(0, REVEAL_SECONDS, t) * 1.15;
   pointMat.uniforms.uReveal.value = reveal;
   meshMat.uniforms.uReveal.value = reveal;
@@ -276,11 +276,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* debug hooks for screenshots: #auto starts at once, #freeze=SEC holds a moment */
-const _hash = location.hash;
-const _fm = _hash.match(/freeze=([0-9.]+)/);
-if (_hash.includes('auto') || _fm) start();
-if (_fm) {
-  const ft = parseFloat(_fm[1]);
-  const hold = () => { startedAt = performance.now() / 1000 - ft; requestAnimationFrame(hold); };
-  requestAnimationFrame(hold);
-}
+const _fm = location.hash.match(/freeze=([0-9.]+)/);
+if (location.hash.includes('auto') || _fm) start();
+if (_fm) window.__freezeT = parseFloat(_fm[1]);
