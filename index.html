@@ -491,17 +491,43 @@ const CEN = new THREE.Vector3((BB.min.x + BB.max.x) / 2, (BB.min.y + BB.max.y) /
 const HALF_H = (BB.max.y - BB.min.y) / 2, HALF_W = (BB.max.x - BB.min.x) / 2;
 const TANH = Math.tan(20 * Math.PI / 180);
 const BASE_R = Math.max(HALF_H / TANH, HALF_W / TANH / 0.50) * 1.02;
-function fitR(margin) {
-  const t = Math.tan(20 * Math.PI / 180);
-  const aspect = Math.max(0.2, camera.aspect);
-  const rV = HALF_H / t, rH = HALF_W / (t * aspect);
-  const m = margin === undefined ? 1.06 : margin;
-  /* portrait: fill the height and let the mass run off the sides, the way the reel crops it.
-     landscape: keep the whole bouquet in frame, filling the height. */
-  return aspect < 0.95 ? rV * 1.06 : Math.max(rV, rH) * m;
+/* framing: solve the camera distance by projecting the bouquet's bounding box through
+   the real camera, so the shot fills the screen the same way on any aspect. */
+const FIT = { frame: 5, near: 2.7 };
+const _fitCam = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+const _fv = new THREE.Vector3();
+function extentAt(r) {
+  _fitCam.aspect = Math.max(0.2, camera.aspect);
+  _fitCam.position.set(0, CEN.y + r * 0.015, r);
+  _fitCam.lookAt(CEN.x, CEN.y, 0);
+  _fitCam.updateMatrixWorld(true);
+  _fitCam.updateProjectionMatrix();
+  let mx = 0, my = 0;
+  for (const x of [BB.min.x, BB.max.x]) for (const y of [BB.min.y, BB.max.y]) for (const z of [BB.min.z, BB.max.z]) {
+    _fv.set(x, y, z).project(_fitCam);
+    if (Math.abs(_fv.x) > mx) mx = Math.abs(_fv.x);
+    if (Math.abs(_fv.y) > my) my = Math.abs(_fv.y);
+  }
+  return { mx, my };
 }
-const frameR = () => fitR();
-const nearR = () => fitR() * 0.54;
+function solveFit(fill, onlyY) {
+  let lo = 0.8, hi = 60;
+  for (let i = 0; i < 34; i++) {
+    const mid = (lo + hi) / 2;
+    const e = extentAt(mid);
+    const ext = onlyY ? e.my : Math.max(e.mx, e.my);
+    if (ext > fill) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+/* portrait: fill the height, let the mass run off the sides the way the reel crops it.
+   landscape: keep the whole bouquet in frame. */
+function refit() {
+  FIT.frame = solveFit(0.94, camera.aspect < 0.95);
+  FIT.near = FIT.frame * 0.54;
+}
+const frameR = () => FIT.frame;
+const nearR = () => FIT.near;
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('stage'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -569,6 +595,7 @@ function resize() {
   renderer.domElement.style.height = ch + 'px';
   camera.aspect = cw / ch;
   camera.updateProjectionMatrix();
+  refit();
 }
 window.addEventListener('resize', resize);
 resize();
