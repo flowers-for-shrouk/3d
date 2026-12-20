@@ -458,14 +458,19 @@ const filler = [
 filler.forEach((r, i) => roseHead(mx(r[0]), my(r[1]), mz(r[2]), r[3] * MS.r, i * 1.7 + 0.4, r[4], (i - 2.5) * 0.06));
 
 /* a few leaf blades tucked between the blooms */
-for (let i = 0; i < 7; i++) {
-  const a = rand() * Math.PI * 2;
-  const rr = 0.30 + rand() * 0.26;
-  leaf(Math.sin(a) * rr, 1.24 + rand() * 0.52, Math.cos(a) * rr * 0.55 + 0.06,
-       0.30 + rand() * 0.14, 0.08, a, 0.5);
+for (let i = 0; i < 16; i++) {
+  const a = (i / 16) * Math.PI * 2 + rand() * 0.35;
+  const rr = 0.58 + rand() * 0.30;
+  leaf(Math.sin(a) * rr, 1.16 + rand() * 0.72, Math.cos(a) * rr * 0.50 + 0.10,
+       0.36 + rand() * 0.20, 0.09, a, 0.55);
+}
+for (let i = 0; i < 6; i++) {
+  const a = -1.1 + i * 0.44 + rand() * 0.2;
+  leaf(Math.sin(a) * 0.34, 1.10 + rand() * 0.34, 0.42 + rand() * 0.10,
+       0.26 + rand() * 0.10, 0.07, a, 0.7);
 }
 
-morpho(0.30, 2.28, 0.30, 0.29, -0.42, -0.85);
+morpho(0.26, 1.96, 0.46, 0.26, -0.42, -0.85);
 
 /* -------------------------------------------------------------- build mesh */
 const col = new Float32Array(n * 3);
