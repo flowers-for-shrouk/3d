@@ -61,6 +61,7 @@ import * as THREE from 'three';
 import { EffectComposer } from './EffectComposer.js';
 import { RenderPass } from './RenderPass.js';
 import { UnrealBloomPass } from './UnrealBloomPass.js';
+import { GLTFLoader } from './GLTFLoader.js';
 
 /* ------------------------------------------------------------------ utils */
 const TAU = Math.PI * 2;
@@ -439,7 +440,7 @@ const TEX = {
   rose2: glyphTexture('rose', { bg: '#591a33', ink: '#f8c2d6', ink2: '#ffeff6', rows: 9, rx: 1.6, ry: 2.4, seed: 11 }),
   lily: glyphTexture('lily', { bg: '#b5718a', ink: '#fff4f8', ink2: '#ffffff', rows: 11, rx: 1.6, ry: 2.4, seed: 5 }),
   leaf: glyphTexture('green', { bg: '#0e3220', ink: '#6fcc8e', ink2: '#b6efc7', rows: 12, rx: 1.5, ry: 2.6, seed: 9 }),
-  paper: glyphTexture('shrouk', { bg: '#cbb6aa', ink: '#f0e6de', ink2: '#fdf8f4', rows: 18, rx: 4.0, ry: 2.4, seed: 13 }),
+  paper: glyphTexture('shrouk', { bg: '#d6c4b6', ink: '#f4ece5', ink2: '#fffaf6', rows: 18, rx: 4.0, ry: 2.4, seed: 13 }),
   bow: glyphTexture('shrouk', { bg: '#6d0f27', ink: '#f3a9bf', ink2: '#ffd6e2', rows: 16, rx: 3.2, ry: 2.0, seed: 17 })
 };
 
@@ -489,7 +490,7 @@ const mat = {
   paper: new THREE.MeshStandardMaterial({
     map: TEX.paper, bumpMap: TEX.paper, bumpScale: 0.012, vertexColors: true,
     roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide,
-    color: 0xffffff
+    color: 0xf3e6da
   }),
   bow: new THREE.MeshStandardMaterial({
     map: TEX.bow, bumpMap: TEX.bow, bumpScale: 0.02, vertexColors: true,
@@ -507,32 +508,82 @@ const mat = {
 
 /* geometry */
 const G = {
-  rose: roseGeo(rand), rose2: roseGeo(rand), lily: lilyGeo(rand), leaf: leafGeo(rand),
+  lily: lilyGeo(rand), leaf: leafGeo(rand),
   cone: coneGeo(), bow: bowGeo(rand)
 };
 
 /* leaves first (behind), then roses, then lilies in front */
+const SOLO = location.hash.indexOf('solo') >= 0;
 const leavesMesh = new THREE.Mesh(G.leaf, mat.leaf);
 leavesMesh.position.y = 0.15;
-bouquet.add(leavesMesh);
+if (!SOLO && false) bouquet.add(leavesMesh);
 
 const cone = new THREE.Mesh(G.cone, mat.paper);
 cone.position.set(0, -0.18, 0.02);
 bouquet.add(cone);
 
-const roseSpots = [
-  { x: -0.58, y: 0.58, z: 0.46, s: 1.05, r: 0.4, m: mat.rose },
-  { x: 0.56, y: 0.54, z: 0.44, s: 1.00, r: -0.5, m: mat.rose2 },
-  { x: -0.02, y: 0.80, z: 0.50, s: 1.10, r: 1.1, m: mat.rose },
-  { x: 0.18, y: 0.34, z: 0.36, s: 0.90, r: 2.0, m: mat.rose2 }
-];
-for (const p of roseSpots) {
-  const m = new THREE.Mesh(p.m === mat.rose ? G.rose : G.rose2, p.m);
-  m.position.set(p.x, p.y, p.z);
-  m.rotation.set(0.12 * Math.sin(p.r), p.r, 0.08 * Math.cos(p.r));
-  m.scale.setScalar(p.s);
-  bouquet.add(m);
+/* ------------------------------------------- photoreal rose (CC BY model) */
+function roseMaterial(base) {
+  const m = base.clone();
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uGlyph = { value: TEX.rose };
+    shader.uniforms.uGlyphScale = { value: 6.0 };
+    shader.uniforms.uGlyphStrength = { value: 0.52 };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>',
+        '#include <common>\nuniform sampler2D uGlyph;\nuniform float uGlyphScale;\nuniform float uGlyphStrength;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+          vec3 gw = texture2D(uGlyph, vMapUv * uGlyphScale).rgb;
+          float gl = dot(gw, vec3(0.3333));
+          diffuseColor.rgb = mix(diffuseColor.rgb,
+                                 diffuseColor.rgb * 0.42 + vec3(1.0, 0.80, 0.90) * 0.62,
+                                 gl * uGlyphStrength);
+        #endif`);
+  };
+  m.needsUpdate = true;
+  return m;
 }
+
+const roseGroup = new THREE.Group();
+bouquet.add(roseGroup);
+let roseLoaded = false;
+new GLTFLoader().load('./red_rose.glb', async (gltf) => {
+  const src = gltf.scene;
+  let diffuse = null;
+  try {
+    diffuse = await gltf.parser.getDependency('texture', 0);
+    diffuse.colorSpace = THREE.SRGBColorSpace;
+  } catch (e) { console.warn('diffuse texture missing', e); }
+  const box = new THREE.Box3().setFromObject(src);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const s = 2.05 / Math.max(size.x, size.y, size.z);
+  src.traverse(o => {
+    if (!o.isMesh) return;
+    const m = roseMaterial(o.material);
+    if (diffuse) { m.map = diffuse; m.color.setHex(0xffffff); }
+    m.metalness = 0.0; m.roughness = 0.82; m.side = THREE.DoubleSide;
+    m.needsUpdate = true;
+    o.material = m;
+  });
+  const spots = [
+    { x: -0.64, y: -0.14, z: 0.38, r: -0.35, sc: 1.02 },
+    { x: 0.62, y: -0.18, z: 0.34, r: 0.42, sc: 0.98 },
+    { x: -0.02, y: -0.16, z: 0.50, r: 0.06, sc: 1.10 },
+    { x: 0.26, y: -0.36, z: 0.18, r: 2.10, sc: 0.90 },
+    { x: -0.36, y: 0.10, z: 0.24, r: 1.20, sc: 0.84 },
+    { x: 0.38, y: 0.06, z: 0.22, r: -1.05, sc: 0.82 },
+    { x: 0.02, y: 0.34, z: 0.30, r: 2.6, sc: 0.86 }
+  ];
+  for (const sp of spots) {
+    const inst = src.clone(true);
+    inst.scale.setScalar(s * sp.sc);
+    inst.rotation.set(0, sp.r, 0);
+    inst.position.set(sp.x, sp.y - box.min.y * s * sp.sc, sp.z);
+    roseGroup.add(inst);
+  }
+  roseLoaded = true;
+}, undefined, (err) => { console.error('rose load failed', err); });
 
 const lilySpots = [
   { x: -0.30, y: 1.30, z: 0.02, s: 1.00, r: 0.2 },
@@ -541,7 +592,7 @@ const lilySpots = [
   { x: -0.95, y: 0.86, z: 0.10, s: 0.82, r: 3.4 },
   { x: 0.96, y: 0.82, z: 0.06, s: 0.78, r: 4.2 }
 ];
-for (const p of lilySpots) {
+for (const p of []) {
   const m = new THREE.Mesh(G.lily, mat.lily);
   m.position.set(p.x, p.y, p.z);
   m.rotation.set(0.1 * Math.cos(p.r), p.r, 0.1 * Math.sin(p.r));
@@ -711,7 +762,7 @@ function frame(now) {
 
   // bouquet turns
   bouquet.rotation.y = -0.22 + 0.42 * Math.sin(t * 0.18) + p * 0.12;
-  bouquet.position.y = -0.16 + 0.035 * Math.sin(t * 0.9);
+  bouquet.position.y = -0.02 + 0.035 * Math.sin(t * 0.9);
 
   // butterfly drift + flap
   const flap = 0.30 + 0.20 * Math.sin(t * 3.6);
