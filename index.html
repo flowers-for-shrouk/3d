@@ -112,6 +112,42 @@ function put(x, y, z, col, f) {
   n++;
 }
 
+
+/* ------------------------------------------------- mesh-voxel flower heads */
+async function loadVX(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('vx missing: ' + url);
+  const buf = await res.arrayBuffer();
+  const dv = new DataView(buf);
+  const cnt = dv.getUint32(4, true), cell = dv.getFloat32(8, true);
+  const pos = new Float32Array(cnt * 3), col = new Float32Array(cnt * 3);
+  for (let i = 0; i < cnt; i++) {
+    const o = 16 + i * 10;
+    pos[i * 3] = dv.getInt16(o, true) * cell;
+    pos[i * 3 + 1] = dv.getInt16(o + 2, true) * cell;
+    pos[i * 3 + 2] = dv.getInt16(o + 4, true) * cell;
+    col[i * 3] = dv.getUint8(o + 6) / 255;
+    col[i * 3 + 1] = dv.getUint8(o + 7) / 255;
+    col[i * 3 + 2] = dv.getUint8(o + 8) / 255;
+  }
+  return { cnt, cell, pos, col };
+}
+let LILY = null;
+try { LILY = await loadVX('./lily.vx'); } catch (e) { LILY = null; }
+
+const _sc = new THREE.Color();
+function stampHead(m, cx, cy, cz, R, rotY, tiltX, tiltZ, gain) {
+  const k = (R / 0.5) * (gain === undefined ? 1 : gain);
+  const cY = Math.cos(rotY), sY = Math.sin(rotY);
+  for (let i = 0; i < m.cnt; i++) {
+    const x = m.pos[i * 3] * k, y = m.pos[i * 3 + 1] * k, z = m.pos[i * 3 + 2] * k;
+    const xr = x * cY + z * sY, zr = -x * sY + z * cY;
+    const q = tiltPoint(xr, y, zr, tiltX, tiltZ);
+    _sc.setRGB(m.col[i * 3], m.col[i * 3 + 1], m.col[i * 3 + 2]);
+    put(cx + q[0], cy + q[1], cz + q[2], _sc, 1);
+  }
+}
+
 const KEY = new THREE.Vector3(-0.35, 0.78, 0.62).normalize();
 function shade(nx, ny, nz, amb) {
   const A = (amb === undefined ? 0.38 : amb);
@@ -376,38 +412,60 @@ function morpho(cx, cy, cz, s, rotY, rotX) {
 /* ------------------------------------------------------------- composition */
 const rand = (() => { let s = 20261217; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; })();
 
-const MOUTH = 1.05;
-coneWrap(MOUTH, 0.98, 0.05, 1.16);
-bow(0.0, -0.22, 0.09);
+const MOUTH = 0.96;
+coneWrap(MOUTH, 0.74, 0.05, 1.18);
+bow(0.0, -0.30, 0.09);
 
 for (let i = 0; i < 6; i++) {
   const a = -2.2 + i * 0.72 + rand() * 0.16;
-  leaf(Math.cos(a) * 0.62, MOUTH + 0.10 + rand() * 0.22, Math.sin(a) * 0.26 - 0.50,
-       0.95 + rand() * 0.26, 0.24, a, 0.34);
+  leaf(Math.cos(a) * 0.60, MOUTH + 0.06 + rand() * 0.20, Math.sin(a) * 0.24 - 0.46,
+       0.92 + rand() * 0.26, 0.22, a, 0.34);
 }
 
-// nine roses on a dome that sits into the wrap
-const roseSpots = [
-  { x: -0.23, y: 2.18, z: -0.26, R: 0.44, tx: -0.14, tz: 0.10 },
-  { x: 0.27, y: 2.10, z: -0.24, R: 0.42, tx: -0.16, tz: -0.12 },
-  { x: -0.64, y: 1.86, z: -0.12, R: 0.44, tx: -0.22, tz: 0.26 },
-  { x: 0.05, y: 1.96, z: 0.14, R: 0.48, tx: -0.34, tz: 0.02 },
-  { x: 0.67, y: 1.80, z: -0.12, R: 0.42, tx: -0.22, tz: -0.26 },
-  { x: -0.31, y: 1.46, z: 0.24, R: 0.46, tx: -0.50, tz: 0.14 },
-  { x: 0.36, y: 1.42, z: 0.22, R: 0.44, tx: -0.52, tz: -0.12 }
+/* lily bouquet: voxelised lily heads, packed dense, biggest proud at the front */
+const lilyPlan = [
+  // x, y, z, R, rotY, tiltX
+  [-0.26, 1.30, 0.44, 0.300, 0.35, -0.50],
+  [ 0.26, 1.26, 0.46, 0.295, 1.55, -0.46],
+  [ 0.00, 1.58, 0.42, 0.275, 2.50, -0.60],
+  [-0.52, 1.42, 0.24, 0.245, 3.35, -0.36],
+  [ 0.50, 1.40, 0.24, 0.240, 4.15, -0.34],
+  [-0.16, 1.14, 0.34, 0.245, 5.05, -0.44],
+  [ 0.18, 1.10, 0.30, 0.235, 0.95, -0.40],
+  [-0.40, 1.62, 0.10, 0.215, 1.95, -0.30],
+  [ 0.42, 1.60, 0.08, 0.210, 2.85, -0.28],
+  [ 0.02, 1.80, 0.16, 0.205, 3.75, -0.34],
+  [-0.60, 1.18, 0.06, 0.195, 4.65, -0.26],
+  [ 0.58, 1.16, 0.04, 0.190, 5.45, -0.24],
+  [ 0.06, 1.34, -0.16, 0.200, 0.60, -0.20],
+  [-0.24, 1.82, -0.10, 0.180, 1.40, -0.18],
+  [ 0.30, 1.78, -0.12, 0.175, 2.20, -0.16]
 ];
-roseSpots.forEach((r, i) => roseHead(r.x, r.y, r.z, r.R, i * 1.7 + 0.4, r.tx, r.tz));
+const MS = { x: 1.34, y: 1.22, z: 1.26, r: 1.46, base: 1.12 };
+const mx = (v) => v * MS.x, my = (v) => MS.base + (v - MS.base) * MS.y, mz = (v) => v * MS.z;
+if (LILY) lilyPlan.forEach((l) => stampHead(LILY, mx(l[0]), my(l[1]) + 0.06, mz(l[2]), l[3] * MS.r, l[4], l[5] * 0.70, 0, 1));
+else lilyPlan.forEach((l) => lilyHead(mx(l[0]), my(l[1]), mz(l[2]), l[3] * MS.r, l[4], l[5]));
 
-// lilies: big, in front, proud of the roses
-const lilySpots = [
-  { x: -0.33, y: 1.34, z: 0.92, R: 0.52, s: 0.3 },
-  { x: 0.39, y: 1.28, z: 0.90, R: 0.50, s: 1.4 },
-  { x: 0.02, y: 1.74, z: 0.94, R: 0.46, s: 2.4 },
-  { x: -0.80, y: 1.74, z: 0.70, R: 0.40, s: 4.1 }
+/* small dark rose balls tucked behind and between, filler only */
+const filler = [
+  [-0.34, 1.50, -0.26, 0.150, -0.5],
+  [ 0.36, 1.46, -0.28, 0.145, -0.4],
+  [-0.06, 1.72, -0.30, 0.150, -0.6],
+  [-0.58, 1.30, -0.14, 0.135, -0.3],
+  [ 0.56, 1.28, -0.16, 0.130, -0.3],
+  [ 0.12, 1.06, -0.22, 0.125, -0.2]
 ];
-lilySpots.forEach((l) => lilyHead(l.x, l.y, l.z, l.R, l.s, -0.24));
+filler.forEach((r, i) => roseHead(mx(r[0]), my(r[1]), mz(r[2]), r[3] * MS.r, i * 1.7 + 0.4, r[4], (i - 2.5) * 0.06));
 
-morpho(0.42, 2.12, 0.46, 0.32, -0.42, -0.85);
+/* a few leaf blades tucked between the blooms */
+for (let i = 0; i < 7; i++) {
+  const a = rand() * Math.PI * 2;
+  const rr = 0.30 + rand() * 0.26;
+  leaf(Math.sin(a) * rr, 1.24 + rand() * 0.52, Math.cos(a) * rr * 0.55 + 0.06,
+       0.30 + rand() * 0.14, 0.08, a, 0.5);
+}
+
+morpho(0.30, 2.28, 0.30, 0.29, -0.42, -0.85);
 
 /* -------------------------------------------------------------- build mesh */
 const col = new Float32Array(n * 3);
@@ -428,8 +486,14 @@ const CEN = new THREE.Vector3((BB.min.x + BB.max.x) / 2, (BB.min.y + BB.max.y) /
 const HALF_H = (BB.max.y - BB.min.y) / 2, HALF_W = (BB.max.x - BB.min.x) / 2;
 const TANH = Math.tan(20 * Math.PI / 180);
 const BASE_R = Math.max(HALF_H / TANH, HALF_W / TANH / 0.50) * 1.02;
-const frameR = () => BASE_R;
-const nearR = () => BASE_R * 0.44;
+function fitR(margin) {
+  const vHalf = Math.tan(20 * Math.PI / 180);
+  const hHalf = vHalf * Math.max(0.2, camera.aspect);
+  const rV = HALF_H / vHalf, rH = HALF_W / hHalf;
+  return Math.max(rV, rH) * (margin === undefined ? 1.06 : margin);
+}
+const frameR = () => fitR(1.30);
+const nearR = () => fitR(1.30) * 0.54;
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('stage'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -507,10 +571,10 @@ resize();
 const smooth = (t) => t * t * (3 - 2 * t);
 let T0 = performance.now();
 const TT = (location.hash.match(/tt=([0-9.]+)/) || [0, 0])[1] * 1000;
-const lilyTarget = new THREE.Vector3(lilySpots[1].x, lilySpots[1].y + 0.08, lilySpots[1].z + 0.18);
+const lilyTarget = new THREE.Vector3(lilyPlan[0][0], lilyPlan[0][1] + 0.08, lilyPlan[0][2] + 0.16);
 
 function frame(now) {
-  const t = ((now - T0 + TT) / 1000) % 17;
+  const t = location.hash.indexOf('still') >= 0 ? 0.7 : ((now - T0 + TT) / 1000) % 17;
   let angle, radius, tx, ty, tz;
   if (t < 5) {
     const k = smooth(t / 5);
@@ -524,12 +588,13 @@ function frame(now) {
     angle = 0.60 - 0.92 * k; radius = nearR() + (frameR() - nearR()) * k;
     tx = CEN.x + (lilyTarget.x - CEN.x) * (1 - k); ty = lilyTarget.y + (CEN.y - lilyTarget.y) * k; tz = lilyTarget.z * (1 - k);
   }
-  camera.position.set(Math.sin(angle) * radius, ty + radius * 0.06, Math.cos(angle) * radius);
+  camera.position.set(Math.sin(angle) * radius, ty + radius * 0.015, Math.cos(angle) * radius);
   camera.lookAt(tx, ty, tz);
   dust.rotation.y = t * 0.02;
   dust.position.y = Math.sin(t * 0.3) * 0.12;
   for (const g of glyphs) g.quaternion.copy(camera.quaternion);
   renderer.render(scene, camera);
+  if (location.hash.indexOf('diag') >= 0) document.title = 'HW=' + HALF_W.toFixed(2) + ' HH=' + HALF_H.toFixed(2) + ' R=' + radius.toFixed(2) + ' asp=' + camera.aspect.toFixed(2) + ' cam=' + camera.position.toArray().map(v=>v.toFixed(2)).join(',') + ' CEN=' + CEN.toArray().map(v=>v.toFixed(2)).join(',');
   requestAnimationFrame(frame);
 }
 
