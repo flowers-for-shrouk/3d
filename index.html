@@ -492,13 +492,16 @@ const HALF_H = (BB.max.y - BB.min.y) / 2, HALF_W = (BB.max.x - BB.min.x) / 2;
 const TANH = Math.tan(20 * Math.PI / 180);
 const BASE_R = Math.max(HALF_H / TANH, HALF_W / TANH / 0.50) * 1.02;
 function fitR(margin) {
-  const vHalf = Math.tan(20 * Math.PI / 180);
-  const hHalf = vHalf * Math.max(0.2, camera.aspect);
-  const rV = HALF_H / vHalf, rH = HALF_W / hHalf;
-  return Math.max(rV, rH) * (margin === undefined ? 1.06 : margin);
+  const t = Math.tan(20 * Math.PI / 180);
+  const aspect = Math.max(0.2, camera.aspect);
+  const rV = HALF_H / t, rH = HALF_W / (t * aspect);
+  const m = margin === undefined ? 1.06 : margin;
+  /* portrait: fill the height and let the mass run off the sides, the way the reel crops it.
+     landscape: keep the whole bouquet in frame, filling the height. */
+  return aspect < 0.95 ? rV * 1.06 : Math.max(rV, rH) * m;
 }
-const frameR = () => fitR(1.30);
-const nearR = () => fitR(1.30) * 0.54;
+const frameR = () => fitR();
+const nearR = () => fitR() * 0.54;
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('stage'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -560,9 +563,7 @@ glyphSpots.forEach((p, i) => {
 /* ------------------------------------------------------------------ layout */
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  const target = 9 / 16;
-  let cw = w, ch = h;
-  if (w / h > target) { cw = h * target; ch = h; } else { cw = w; ch = w / target; }
+  const cw = w, ch = h;
   renderer.setSize(cw, ch, false);
   renderer.domElement.style.width = cw + 'px';
   renderer.domElement.style.height = ch + 'px';
