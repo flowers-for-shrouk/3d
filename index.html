@@ -329,7 +329,7 @@ function coneGeo() {
   for (let i = 0; i <= rings; i++) {
     const t = i / rings;
     const y = lerp(botY, topY, t);
-    const rBase = 0.035 + 0.66 * Math.pow(t, 1.62);
+    const rBase = 0.035 + 0.60 * Math.pow(t, 1.62);
     for (let j = 0; j <= seg; j++) {
       const a = (j / seg) * TAU;
       const pleat = 1 + 0.052 * Math.cos(a * 11 + t * 2.4) + 0.02 * Math.cos(a * 23 - t * 5);
@@ -426,7 +426,7 @@ function wingGeo(kind, seg) {
     const d = Math.sqrt(p.getX(i) * p.getX(i) + p.getY(i) * p.getY(i)) / maxR;
     // bright iridescent core, near-black margin
     const core = Math.pow(1 - d, 1.9);
-    c.setRGB(0.01 + 0.08 * core, 0.02 + 0.26 * core, 0.08 + 0.66 * core);
+    c.setRGB(0.02 + 0.10 * core, 0.05 + 0.30 * core, 0.16 + 0.72 * core);
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -498,10 +498,9 @@ const mat = {
   }),
   stamen: new THREE.MeshStandardMaterial({ color: 0xf0f0ea, roughness: 0.6 }),
   anther: new THREE.MeshStandardMaterial({ color: 0xe08a2c, roughness: 0.5, emissive: 0x63290a, emissiveIntensity: 0.6 }),
-  wing: new THREE.MeshPhysicalMaterial({
-    vertexColors: true, side: THREE.DoubleSide, metalness: 0.10, roughness: 0.42,
-    clearcoat: 0.35, clearcoatRoughness: 0.3, iridescence: 0.10, iridescenceIOR: 1.8,
-    emissive: 0x0a1a88, emissiveIntensity: 0.14
+  wing: new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, metalness: 0.0, roughness: 0.62,
+    emissive: 0x0a1f9e, emissiveIntensity: 0.45
   }),
   body: new THREE.MeshStandardMaterial({ color: 0x0b1026, roughness: 0.42, metalness: 0.35 })
 };
@@ -640,6 +639,11 @@ rim.position.set(1.4, 2.2, -4.2);
 rim.target.position.set(0, 0.6, 0);
 scene.add(rim, rim.target);
 
+const warmRim = new THREE.SpotLight(0xffc9dc, 40, 18, 0.85, 0.7, 1.4);
+warmRim.position.set(-2.2, 1.4, -3.6);
+warmRim.target.position.set(0, 0.7, 0);
+scene.add(warmRim, warmRim.target);
+
 const under = new THREE.PointLight(0xff6f9e, 5, 8, 2);
 under.position.set(0, -1.6, 1.6);
 
@@ -651,7 +655,7 @@ scene.add(under);
 /* post */
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.62, 0.72, 0.58);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.70, 0.66);
 composer.addPass(bloom);
 
 /* ------------------------------------------------------------------ state */
