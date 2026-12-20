@@ -326,11 +326,11 @@ function leafGeo(rand) {
 function coneGeo() {
   const rings = 46, seg = 110;
   const pos = [], uv = [], idx = [];
-  const topY = 0.44, botY = -1.62;
+  const topY = 0.80, botY = -1.62;
   for (let i = 0; i <= rings; i++) {
     const t = i / rings;
     const y = lerp(botY, topY, t);
-    const rBase = 0.035 + 0.60 * Math.pow(t, 1.62);
+    const rBase = 0.035 + 0.66 * Math.pow(t, 1.62);
     for (let j = 0; j <= seg; j++) {
       const a = (j / seg) * TAU;
       const pleat = 1 + 0.052 * Math.cos(a * 11 + t * 2.4) + 0.02 * Math.cos(a * 23 - t * 5);
@@ -425,9 +425,11 @@ function wingGeo(kind, seg) {
   maxR = Math.sqrt(maxR);
   for (let i = 0; i < p.count; i++) {
     const d = Math.sqrt(p.getX(i) * p.getX(i) + p.getY(i) * p.getY(i)) / maxR;
-    // bright iridescent core, near-black margin
-    const core = Math.pow(1 - d, 1.9);
-    c.setRGB(0.02 + 0.10 * core, 0.05 + 0.30 * core, 0.16 + 0.72 * core);
+    // deep blue field, near-black scalloped margin
+    const core = Math.pow(1 - d, 1.5);
+    const margin = THREE.MathUtils.smoothstep(d, 0.62, 0.94);
+    const blue = (0.05 + 0.75 * core) * (1 - margin);
+    c.setRGB(0.004 + 0.02 * core, 0.010 + 0.16 * core, 0.012 + blue);
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -440,7 +442,7 @@ const TEX = {
   rose2: glyphTexture('rose', { bg: '#591a33', ink: '#f8c2d6', ink2: '#ffeff6', rows: 9, rx: 1.6, ry: 2.4, seed: 11 }),
   lily: glyphTexture('lily', { bg: '#b5718a', ink: '#fff4f8', ink2: '#ffffff', rows: 11, rx: 1.6, ry: 2.4, seed: 5 }),
   leaf: glyphTexture('green', { bg: '#0e3220', ink: '#6fcc8e', ink2: '#b6efc7', rows: 12, rx: 1.5, ry: 2.6, seed: 9 }),
-  paper: glyphTexture('shrouk', { bg: '#d6c4b6', ink: '#f4ece5', ink2: '#fffaf6', rows: 18, rx: 4.0, ry: 2.4, seed: 13 }),
+  paper: glyphTexture('shrouk', { bg: '#cfbda9', ink: '#f2e9e0', ink2: '#fdf8f3', rows: 18, rx: 4.0, ry: 2.4, seed: 13 }),
   bow: glyphTexture('shrouk', { bg: '#6d0f27', ink: '#f3a9bf', ink2: '#ffd6e2', rows: 16, rx: 3.2, ry: 2.0, seed: 17 })
 };
 
@@ -451,6 +453,7 @@ renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.14;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.localClippingEnabled = true;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040306);
@@ -489,8 +492,8 @@ const mat = {
   }),
   paper: new THREE.MeshStandardMaterial({
     map: TEX.paper, bumpMap: TEX.paper, bumpScale: 0.012, vertexColors: true,
-    roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide,
-    color: 0xf3e6da
+    roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide,
+    color: 0xd3c3a4
   }),
   bow: new THREE.MeshStandardMaterial({
     map: TEX.bow, bumpMap: TEX.bow, bumpScale: 0.02, vertexColors: true,
@@ -500,8 +503,8 @@ const mat = {
   stamen: new THREE.MeshStandardMaterial({ color: 0xf0f0ea, roughness: 0.6 }),
   anther: new THREE.MeshStandardMaterial({ color: 0xe08a2c, roughness: 0.5, emissive: 0x63290a, emissiveIntensity: 0.6 }),
   wing: new THREE.MeshStandardMaterial({
-    vertexColors: true, side: THREE.DoubleSide, metalness: 0.0, roughness: 0.62,
-    emissive: 0x0a1f9e, emissiveIntensity: 0.45
+    vertexColors: true, side: THREE.DoubleSide, metalness: 0.0, roughness: 0.86,
+    color: 0xffffff, emissive: 0x0b2ea8, emissiveIntensity: 0.42
   }),
   body: new THREE.MeshStandardMaterial({ color: 0x0b1026, roughness: 0.42, metalness: 0.35 })
 };
@@ -519,7 +522,7 @@ leavesMesh.position.y = 0.15;
 if (!SOLO && false) bouquet.add(leavesMesh);
 
 const cone = new THREE.Mesh(G.cone, mat.paper);
-cone.position.set(0, -0.18, 0.02);
+cone.position.set(0, -0.06, 0.02);
 bouquet.add(cone);
 
 /* ------------------------------------------- photoreal rose (CC BY model) */
@@ -527,8 +530,8 @@ function roseMaterial(base) {
   const m = base.clone();
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uGlyph = { value: TEX.rose };
-    shader.uniforms.uGlyphScale = { value: 6.0 };
-    shader.uniforms.uGlyphStrength = { value: 0.52 };
+    shader.uniforms.uGlyphScale = { value: 3.1 };
+    shader.uniforms.uGlyphStrength = { value: 0.72 };
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',
         '#include <common>\nuniform sampler2D uGlyph;\nuniform float uGlyphScale;\nuniform float uGlyphStrength;')
@@ -558,29 +561,50 @@ new GLTFLoader().load('./red_rose.glb', async (gltf) => {
   const box = new THREE.Box3().setFromObject(src);
   const size = new THREE.Vector3(); box.getSize(size);
   const s = 2.05 / Math.max(size.x, size.y, size.z);
+  // the scan ships head + stem/leaves as two meshes: drop the tall one, keep the heads
+  let tallMesh = null, tallY = -1;
+  src.traverse(o => {
+    if (!o.isMesh) return;
+    const bb = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);
+    const dy = bb.max.y - bb.min.y;
+    if (dy > tallY) { tallY = dy; tallMesh = o; }
+  });
+  src.traverse(o => {
+    if (o.isMesh && o === tallMesh) o.visible = false;
+  });
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x37543a, roughness: 0.85, metalness: 0.0 });
   src.traverse(o => {
     if (!o.isMesh) return;
     const m = roseMaterial(o.material);
     if (diffuse) { m.map = diffuse; m.color.setHex(0xffffff); }
     m.metalness = 0.0; m.roughness = 0.82; m.side = THREE.DoubleSide;
+    m.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.79)];
+    m.clipShadows = true;
     m.needsUpdate = true;
     o.material = m;
   });
+  // hy = where the head should sit (asymmetric, like the reel); stem runs down from there
   const spots = [
-    { x: -0.64, y: -0.14, z: 0.38, r: -0.35, sc: 1.02 },
-    { x: 0.62, y: -0.18, z: 0.34, r: 0.42, sc: 0.98 },
-    { x: -0.02, y: -0.16, z: 0.50, r: 0.06, sc: 1.10 },
-    { x: 0.26, y: -0.36, z: 0.18, r: 2.10, sc: 0.90 },
-    { x: -0.36, y: 0.10, z: 0.24, r: 1.20, sc: 0.84 },
-    { x: 0.38, y: 0.06, z: 0.22, r: -1.05, sc: 0.82 },
-    { x: 0.02, y: 0.34, z: 0.30, r: 2.6, sc: 0.86 }
+    { x: -0.62, z: 0.42, r: -0.35, sc: 1.05, hy: 1.14 },
+    { x: 0.58, z: 0.36, r: 0.42, sc: 0.94, hy: 0.94 },
+    { x: -0.06, z: 0.56, r: 0.06, sc: 1.12, hy: 1.26 },
+    { x: 0.34, z: 0.16, r: 2.10, sc: 0.86, hy: 0.86 },
+    { x: -0.34, z: 0.20, r: 1.20, sc: 0.80, hy: 1.44 },
+    { x: 0.46, z: 0.18, r: -1.05, sc: 0.78, hy: 1.18 },
+    { x: 0.02, z: 0.26, r: 2.6, sc: 0.82, hy: 1.06 }
   ];
   for (const sp of spots) {
     const inst = src.clone(true);
     inst.scale.setScalar(s * sp.sc);
     inst.rotation.set(0, sp.r, 0);
-    inst.position.set(sp.x, sp.y - box.min.y * s * sp.sc, sp.z);
+    inst.position.set(sp.x, sp.hy - 1.74 * s * sp.sc, sp.z);
     roseGroup.add(inst);
+    const headBottom = inst.position.y + 0.60 * 2.05 * sp.sc;
+    const stemH = Math.max(0.10, headBottom - 0.70);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.027, stemH, 8), stemMat);
+    stem.position.set(sp.x * 0.80, 0.70 + stemH / 2, sp.z * 0.80);
+    stem.rotation.set(0.03, 0, -0.02);
+    roseGroup.add(stem);
   }
   roseLoaded = true;
 }, undefined, (err) => { console.error('rose load failed', err); });
@@ -616,9 +640,9 @@ for (const p of []) {
 }
 
 const bow = new THREE.Mesh(G.bow, mat.bow);
-bow.position.set(0.04, -0.88, 0.78);
+bow.position.set(0.0, -1.16, 0.16);
 bow.rotation.set(0.18, -0.12, 0.06);
-bow.scale.setScalar(0.62);
+bow.scale.setScalar(0.58);
 bouquet.add(bow);
 
 /* butterfly */
@@ -648,9 +672,9 @@ for (const s of [-1, 1]) {
   ant.rotation.set(-0.6, 0, s * 0.4);
   fly.add(ant);
 }
-fly.position.set(1.02, 1.86, 1.05);
+fly.position.set(0.86, 1.80, 0.95);
 fly.rotation.set(0.10, -0.22, 0.05);
-fly.scale.setScalar(0.40);
+fly.scale.setScalar(0.36);
 scene.add(fly);
 
 /* sparks */
@@ -681,7 +705,7 @@ key.position.set(-2.6, 3.6, 4.2);
 key.target.position.set(0, 0.4, 0);
 scene.add(key, key.target);
 
-const fill = new THREE.PointLight(0xffa8c8, 20, 16, 2);
+const fill = new THREE.PointLight(0xffd0e0, 16, 16, 2);
 fill.position.set(2.6, 1.1, 3.4);
 scene.add(fill);
 
@@ -695,7 +719,7 @@ warmRim.position.set(-2.2, 1.4, -3.6);
 warmRim.target.position.set(0, 0.7, 0);
 scene.add(warmRim, warmRim.target);
 
-const under = new THREE.PointLight(0xff6f9e, 5, 8, 2);
+const under = new THREE.PointLight(0xffb59a, 2.4, 8, 2);
 under.position.set(0, -1.6, 1.6);
 
 const front = new THREE.PointLight(0xffd0e0, 9, 9, 2);
