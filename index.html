@@ -80,7 +80,7 @@ import * as THREE from 'three';
 /* ---------------------------------------------------------------- palette */
 const C = (h) => new THREE.Color(h);
 const PAL = {
-  roseDeep: C(0x4a0f22), roseMid: C(0xc44a68), roseLit: C(0xf4869f), roseEdge: C(0xffdbe2),
+  roseDeep: C(0x4e0f24), roseMid: C(0xd8506e), roseLit: C(0xff90a8), roseEdge: C(0xffe0e8),
   lily: C(0xef92ae), lilyDeep: C(0xb02a55), lilySpeck: C(0x4a0c22), lilyEdge: C(0xffe2e9),
   leaf: C(0x3d6b4d), leafDark: C(0x1e3a29),
   wrap: C(0xbe7a88), wrapDark: C(0x63313d), wrapLit: C(0xefc3c9),
@@ -138,111 +138,93 @@ function tiltPoint(dx, dy, dz, tx, tz) {
 /* each head is a globe of overlapping petals: 4 shells, 24 petals, each a
    curved patch following the head sphere with the edges cupped inward      */
 function roseHead(cx, cy, cz, R, seed, tiltX, tiltZ) {
-  const layers = [
-    { phi: 0.10, n: 3, dphi: 0.42, span: 1.10, grow: 0.24 },
-    { phi: 0.45, n: 6, dphi: 0.45, span: 0.75, grow: 0.45 },
-    { phi: 0.88, n: 8, dphi: 0.45, span: 0.62, grow: 0.68 },
-    { phi: 1.30, n: 9, dphi: 0.42, span: 0.55, grow: 0.86 },
-    { phi: 1.72, n: 9, dphi: 0.38, span: 0.52, grow: 0.98 },
-    { phi: 2.08, n: 7, dphi: 0.32, span: 0.50, grow: 1.02 }
-  ];
-  let pi = 0;
-  for (const L of layers) {
-    for (let k = 0; k < L.n; k++) {
-      pi++;
-      const a0 = (k / L.n) * Math.PI * 2 + L.phi * 2.3 + seed * 1.7;
-      const phi0 = L.phi + (rnd(pi * 3.7) - 0.5) * 0.10;
-      const dphi = L.dphi * (0.9 + 0.2 * rnd(pi * 5.1));
-      const span = L.span * (0.9 + 0.2 * rnd(pi * 7.3));
-      const rIn = 0.30 + L.grow * 0.25;
-      for (let u = 0; u <= 1.001; u += 0.055) {
-        const phi = phi0 + dphi * u;
-        const rs = R * (rIn + (1.02 - rIn) * Math.pow(u, 0.62)) * (1 - 0.10 * Math.pow(u, 3) + 0.12 * Math.pow(u, 8));
-        const halfA = span * 0.5 * (0.30 + 0.70 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 0.34));
-        for (let v = -1; v <= 1.001; v += 0.075) {
-          const a = a0 + v * halfA;
-          const rr = rs * (1 - 0.11 * v * v);
-          const dx = rr * Math.sin(phi) * Math.cos(a);
-          const dy = rr * Math.cos(phi);
-          const dz = rr * Math.sin(phi) * Math.sin(a);
-          const [px1, py1, pz1] = tiltPoint(dx, dy, dz, tiltX, tiltZ);
-          const dx1 = px1, dy1 = py1, dz1 = pz1;
-          // shading: radial normal, crevice between petals darker
-          const inv = 1 / (Math.hypot(dx, dy, dz) + 1e-6);
-          const s = shade(dx * inv, dy * inv, dz * inv);
-          const seam = Math.abs(v) > 0.84 ? 0.34 : 1.0;
-          const crease = (0.36 + 0.72 * (1 - Math.pow(Math.abs(v), 2.2))) * seam;
-          let col = ramp(PAL.roseDeep, PAL.roseMid, 0.55 + 0.55 * u);
-          col = ramp(col, PAL.roseLit, 0.70 * Math.pow(Math.abs(v), 1.1) * u);
-          if (u > 0.74) col = ramp(col, PAL.roseEdge, 0.55 * (u - 0.74) / 0.26);
-          if (rnd(pi * 13 + u * 29 + v * 17) > 0.95) col = ramp(col, PAL.roseEdge, 0.45);
-          const depth = 0.55 + 0.45 * (L.phi / 2.0);
-          // thick solid petal: fill inward from the outer surface so it reads
-          // as a slab rather than a see-through sheet
-          for (let t = 0; t < 5; t++) {
-            const sh = 1 - 0.048 * t;
-            const [qx, qy, qz] = tiltPoint(dx * sh, dy * sh, dz * sh, tiltX, tiltZ);
-            const cc = t === 0 ? col : ramp(col, PAL.roseDeep, 0.14 + 0.16 * t);
-            const ff = t === 0
-              ? s * crease * (0.72 + 0.30 * u) * depth
-              : s * crease * depth * (0.52 - 0.07 * t);
-            put(cx + qx, cy + qy, cz + qz, cc, ff);
-          }
-        }
-      }
+  const putP = (dx, dy, dz, col, f, thick) => {
+    for (let t = 0; t < thick; t++) {
+      const sh = 1 - 0.05 * t;
+      const q = tiltPoint(dx * sh, dy * sh, dz * sh, tiltX, tiltZ);
+      const cc = t === 0 ? col : ramp(col, PAL.roseDeep, 0.20 + 0.18 * t);
+      put(cx + q[0], cy + q[1], cz + q[2], cc, t === 0 ? f : f * (0.50 - 0.09 * t));
+    }
+  };
+  // a rose read as a ball of petal lobes: azimuthal lobes that twist with
+  // latitude so the eye sees spiral petals instead of stacked rings
+  const NA = 170, NP = 104;
+  for (let i = 0; i < NA; i++) {
+    const th = (i / NA) * Math.PI * 2;
+    for (let j = 0; j <= NP; j++) {
+      const ph = (j / NP) * Math.PI * 0.92;
+      const lobes = 7;
+      const twist = ph * 2.1 + seed;
+      const w = Math.cos(lobes * th + lobes * twist);
+      let rr = R * (0.84 + 0.16 * Math.pow(Math.sin(ph), 0.55)) * (1 + 0.085 * w);
+      if (ph < 0.40) rr *= 1 - 0.16 * (1 - ph / 0.40);      // dimple at the top
+      const dx = rr * Math.sin(ph) * Math.cos(th);
+      const dy = rr * Math.cos(ph);
+      const dz = rr * Math.sin(ph) * Math.sin(th);
+      const inv = 1 / (Math.hypot(dx, dy, dz) + 1e-6);
+      const sl = shade(dx * inv, dy * inv, dz * inv);
+      const lobe = 0.5 + 0.5 * w;                          // 1 petal centre, 0 seam
+      let col = ramp(PAL.roseDeep, PAL.roseMid, 0.26 + 0.64 * lobe);
+      col = ramp(col, PAL.roseLit, 0.55 * Math.pow(lobe, 2.0));
+      if (ph > 0.60) col = ramp(col, PAL.roseEdge, 0.34 * (ph - 0.60) / 0.75 * lobe);
+      const f = sl * (0.40 + 0.62 * lobe) * (0.88 + 0.26 * Math.sin(ph));
+      putP(dx, dy, dz, col, f, 3);
     }
   }
 }
 
-/* ------------------------------------------------------------------ lilies */
 function lilyHead(cx, cy, cz, R, seed, tiltX) {
   const petals = 6;
   const ct = Math.cos(tiltX), st = Math.sin(tiltX);
   for (let p = 0; p < petals; p++) {
     const ang = seed + p * Math.PI * 2 / petals;
-    const a = new THREE.Vector3(Math.sin(ang) * 0.95, 0.42, Math.cos(ang) * 0.95).normalize();
-    const t1 = new THREE.Vector3(Math.cos(ang), 0, -Math.sin(ang)).normalize();
-    const t2 = new THREE.Vector3().crossVectors(a, t1).normalize();
-    const Lp = R * 1.02, Wp = R * 0.56;
-    for (let u = 0; u <= 1.001; u += 0.028) {
-      const halfW = Wp * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.52)), 0.55) * (1 - 0.30 * u);
-      const bend = 0.55 * R * u * u;
-      for (let v = -1; v <= 1.001; v += 0.055) {
-        const px = a.x * Lp * u + t1.x * (v * halfW) + t2.x * bend + a.x * R * 0.12;
-        const py = a.y * Lp * u + t1.y * (v * halfW) + t2.y * bend + a.y * R * 0.12;
-        const pz = a.z * Lp * u + t1.z * (v * halfW) + t2.z * bend + a.z * R * 0.12;
+    const ax = Math.sin(ang), az = Math.cos(ang);
+    const wx = Math.cos(ang), wz = -Math.sin(ang);
+    const Lp = R * 1.30, Wp = R * 0.36;
+    for (let u0 = 0; u0 <= 1.001; u0 += 0.020) { const u = Math.min(1, u0);
+      const reach = Lp * (0.12 + 0.88 * u);                   // petals radiate out from the centre
+      const lift = R * (0.62 * Math.sin(Math.PI * Math.pow(u, 0.75)) - 1.30 * Math.pow(Math.max(0, u - 0.66), 2));
+      const halfW = Wp * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.45)), 0.55) * (1 - 0.40 * u);
+      for (let v0 = -1; v0 <= 1.001; v0 += 0.048) { const v = Math.min(1, v0);
+        const px = ax * reach + wx * (v * halfW);
+        const py = lift + R * 0.16;
+        const pz = az * reach + wz * (v * halfW);
         const ny = py * ct - pz * st, nz = py * st + pz * ct;
         const inv = 1 / (Math.hypot(px, ny, nz) + 1e-6);
-        const s = shade(px * inv, ny * inv, nz * inv, 0.5);
-        let col = ramp(PAL.lilyDeep, PAL.lily, 0.55 + 0.55 * u);
+        const s = shade(px * inv, ny * inv, nz * inv, 0.46);
+        let col = ramp(PAL.lilyDeep, PAL.lily, 0.50 + 0.55 * u);
+        if (Math.abs(v) < 0.14) col = ramp(col, PAL.lilyEdge, 0.35);
         const av = Math.abs(v);
-        if (av > 0.62) col = ramp(col, PAL.lilyEdge, (av - 0.62) / 0.38 * 0.85);
+        if (av > 0.60) col = ramp(col, PAL.lilyEdge, (av - 0.60) / 0.40 * 0.85);
         const sp = rnd(p * 19 + u * 31 + v * 23);
-        if (u > 0.10 && u < 0.72 && sp > 0.86) col = PAL.lilySpeck;
+        if (u > 0.10 && u < 0.70 && sp > 0.86) col = PAL.lilySpeck;
         for (let t = 0; t < 4; t++) {
-          const sh = 1 - 0.055 * t;
+          const k = 1 - 0.05 * t;
           const cc = t === 0 ? col : ramp(col, PAL.lilyDeep, 0.16 + 0.18 * t);
-          put(cx + px * sh, cy + ny * sh, cz + nz * sh, cc,
-              t === 0 ? s * (0.85 + 0.25 * (1 - Math.abs(v))) : s * (0.46 - 0.07 * t));
+          put(cx + px * k, cy + py * k, cz + pz * k, cc,
+              t === 0 ? s * (0.86 + 0.24 * (1 - av)) : s * (0.46 - 0.07 * t));
         }
       }
     }
-    // stamen: a thin filament with an anther
-    const sa = new THREE.Vector3(Math.sin(ang) * 0.34, 1.0, Math.cos(ang) * 0.34).normalize();
-    for (let t = 0; t <= 1.001; t += 0.04) {
-      const px = sa.x * R * 1.05 * t + a.x * R * 0.1;
-      const py = sa.y * R * 1.05 * t + a.y * R * 0.1;
-      const pz = sa.z * R * 1.05 * t + a.z * R * 0.1;
+  }
+  // stamens: filaments reaching out of the trumpet with anthers on top
+  for (let q = 0; q < 5; q++) {
+    const sa = q * 1.256 + seed;
+    const sx = Math.sin(sa) * 0.30, sz = Math.cos(sa) * 0.30;
+    for (let t0 = 0; t0 <= 1.001; t0 += 0.03) { const t = Math.min(1, t0);
+      const px = sx * R * 1.35 * t, pz = sz * R * 1.35 * t;
+      const py = R * (0.30 + 0.72 * t) - R * 0.10 * t * t;
       put(cx + px, cy + py, cz + pz, PAL.cream, 0.95);
     }
-    const tipx = sa.x * R * 1.1 + a.x * R * 0.1, tipy = sa.y * R * 1.1 + a.y * R * 0.1, tipz = sa.z * R * 1.1 + a.z * R * 0.1;
-    for (let q = 0; q < 3; q++) {
-      put(cx + tipx + (rnd(q + p) - 0.5) * 0.03, cy + tipy + 0.02, cz + tipz + (rnd(q + p * 2) - 0.5) * 0.03, PAL.creamDark, 1.0);
+    const tx = sx * R * 1.38, tz = sz * R * 1.38, ty = R * 1.00;
+    for (let d = 0; d < 4; d++) {
+      put(cx + tx + (rnd(q * 7 + d) - 0.5) * 0.035,
+          cy + ty + (rnd(q * 11 + d) - 0.5) * 0.035,
+          cz + tz + (rnd(q * 13 + d) - 0.5) * 0.035, PAL.creamDark, 1.0);
     }
   }
 }
 
-/* ------------------------------------------------------------------ leaves */
 function leaf(cx, cy, cz, L, W, ang, droop) {
   const ca = Math.cos(ang), sa = Math.sin(ang);
   for (let u = 0; u <= 1.001; u += 0.03) {
@@ -268,19 +250,30 @@ function coneWrap(yMouth, topR, botR, h) {
     const r = (botR + (topR - botR) * Math.pow(t, 1.45)) * rad;
     const y = yTip + h * t + yOff;
     for (let a = 0; a < Math.PI * 2; a += 0.0045) {
-      const pleat = 1 + (0.045 + 0.075 * t) * Math.cos(a * 11 + t * 1.2);
-      const rr = r * pleat;
+      const ph = a * 13 + t * 1.1;
+      const ridge = Math.cos(ph);
+      // sharp pleat ridges: a narrow highlight on each fold, a deep valley between
+      const pleat = 1 + (0.055 + 0.105 * t) * ridge + 0.030 * Math.pow(Math.max(0, ridge), 6);
+      // hard voxel surface noise so it reads as the same voxels as the flowers
+      const noise = (rnd(Math.floor(a * 150) * 3.1 + Math.floor(t * 260) * 7.7) - 0.5);
+      const rr = r * pleat + noise * 0.022;
       const px = Math.cos(a) * rr, pz = Math.sin(a) * rr * 0.94;
       const nx = Math.cos(a) * cb, ny = sb, nz = Math.sin(a) * cb * 0.94;
-      const s = shade(nx, ny, nz, 0.40);
-      const fold = 0.5 + 0.5 * Math.cos(a * 11 + t * 1.2);
-      let col = ramp(PAL.wrapDark, PAL.wrap, 0.18 + 0.95 * fold);
-      col = ramp(col, PAL.wrapLit, 0.60 * t * fold);
-      put(px, y, pz, col, s * (0.90 + 0.35 * t) * dark);
+      const s = shade(nx, ny, nz, 0.34);
+      const fold = 0.5 + 0.5 * ridge;
+      let col = ramp(PAL.wrapDark, PAL.wrap, 0.14 + 1.00 * fold);
+      col = ramp(col, PAL.wrapLit, (0.45 + 0.45 * t) * fold * fold);
+      if (noise > 0.34) col = ramp(col, PAL.wrapLit, 0.35);
+      if (noise < -0.34) col = ramp(col, PAL.wrapDark, 0.35);
+      // lighter at the mouth, darker at the base
+      const grad = 0.55 + 0.62 * Math.pow(t, 0.85);
+      put(px, y, pz, col, s * grad * dark);
     }
   };
   for (let t = 0; t <= 1.0001; t += 0.0085) ring(t, 1, 0, 1);          // outer wall
-  ring(1.0, 0.985, 0.012, 1.06);                                       // rim top
+  ring(0.985, 0.995, 0.006, 0.92);                                     // rim step
+  ring(1.0, 1.010, 0.020, 1.10);                                       // rim lip
+  ring(1.0, 0.980, 0.032, 0.72);                                       // rim underside
   for (let t = 0.88; t <= 1.0001; t += 0.006) ring(t, 0.93, 0.0, 0.62); // inner wall
   for (let t = 0.30; t <= 0.90; t += 0.008) ring(t, 0.955, 0.0, 0.55);   // body thickness
 }
@@ -384,7 +377,7 @@ function morpho(cx, cy, cz, s, rotY, rotX) {
 const rand = (() => { let s = 20261217; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; })();
 
 const MOUTH = 1.05;
-coneWrap(MOUTH, 1.10, 0.05, 1.16);
+coneWrap(MOUTH, 0.98, 0.05, 1.16);
 bow(0.0, -0.22, 0.09);
 
 for (let i = 0; i < 6; i++) {
@@ -395,28 +388,26 @@ for (let i = 0; i < 6; i++) {
 
 // nine roses on a dome that sits into the wrap
 const roseSpots = [
-  { x: -0.30, y: 2.18, z: -0.26, R: 0.44, tx: -0.14, tz: 0.10 },
-  { x: 0.34, y: 2.10, z: -0.24, R: 0.42, tx: -0.16, tz: -0.12 },
-  { x: -0.82, y: 1.86, z: -0.12, R: 0.44, tx: -0.22, tz: 0.26 },
-  { x: 0.06, y: 1.96, z: 0.14, R: 0.48, tx: -0.34, tz: 0.02 },
-  { x: 0.86, y: 1.80, z: -0.12, R: 0.42, tx: -0.22, tz: -0.26 },
-  { x: -1.04, y: 1.38, z: 0.00, R: 0.40, tx: -0.34, tz: 0.32 },
-  { x: -0.40, y: 1.46, z: 0.24, R: 0.46, tx: -0.50, tz: 0.14 },
-  { x: 0.46, y: 1.42, z: 0.22, R: 0.44, tx: -0.52, tz: -0.12 },
-  { x: 1.04, y: 1.32, z: -0.02, R: 0.38, tx: -0.34, tz: -0.30 }
+  { x: -0.23, y: 2.18, z: -0.26, R: 0.44, tx: -0.14, tz: 0.10 },
+  { x: 0.27, y: 2.10, z: -0.24, R: 0.42, tx: -0.16, tz: -0.12 },
+  { x: -0.64, y: 1.86, z: -0.12, R: 0.44, tx: -0.22, tz: 0.26 },
+  { x: 0.05, y: 1.96, z: 0.14, R: 0.48, tx: -0.34, tz: 0.02 },
+  { x: 0.67, y: 1.80, z: -0.12, R: 0.42, tx: -0.22, tz: -0.26 },
+  { x: -0.31, y: 1.46, z: 0.24, R: 0.46, tx: -0.50, tz: 0.14 },
+  { x: 0.36, y: 1.42, z: 0.22, R: 0.44, tx: -0.52, tz: -0.12 }
 ];
 roseSpots.forEach((r, i) => roseHead(r.x, r.y, r.z, r.R, i * 1.7 + 0.4, r.tx, r.tz));
 
 // lilies: big, in front, proud of the roses
 const lilySpots = [
-  { x: -0.40, y: 1.34, z: 0.62, R: 0.52, s: 0.3 },
-  { x: 0.48, y: 1.28, z: 0.60, R: 0.50, s: 1.4 },
-  { x: 0.02, y: 1.74, z: 0.64, R: 0.46, s: 2.4 },
-  { x: -0.98, y: 1.74, z: 0.40, R: 0.40, s: 4.1 }
+  { x: -0.33, y: 1.34, z: 0.92, R: 0.52, s: 0.3 },
+  { x: 0.39, y: 1.28, z: 0.90, R: 0.50, s: 1.4 },
+  { x: 0.02, y: 1.74, z: 0.94, R: 0.46, s: 2.4 },
+  { x: -0.80, y: 1.74, z: 0.70, R: 0.40, s: 4.1 }
 ];
 lilySpots.forEach((l) => lilyHead(l.x, l.y, l.z, l.R, l.s, -0.24));
 
-morpho(0.62, 2.52, 0.30, 0.34, -0.42, -0.26);
+morpho(0.42, 2.12, 0.46, 0.32, -0.42, -0.85);
 
 /* -------------------------------------------------------------- build mesh */
 const col = new Float32Array(n * 3);
@@ -436,8 +427,9 @@ const BB = geo.boundingBox;
 const CEN = new THREE.Vector3((BB.min.x + BB.max.x) / 2, (BB.min.y + BB.max.y) / 2, 0);
 const HALF_H = (BB.max.y - BB.min.y) / 2, HALF_W = (BB.max.x - BB.min.x) / 2;
 const TANH = Math.tan(20 * Math.PI / 180);
-const BASE_R = Math.max(HALF_H / TANH, HALF_W / TANH / (9 / 16)) * 1.04;
-const NEAR_R = BASE_R * 0.44;
+const BASE_R = Math.max(HALF_H / TANH, HALF_W / TANH / 0.50) * 1.02;
+const frameR = () => BASE_R;
+const nearR = () => BASE_R * 0.44;
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('stage'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -447,7 +439,7 @@ renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050505);
 
-const camera = new THREE.PerspectiveCamera(40, 9 / 16, 0.1, 60);
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 60);
 camera.position.set(0, 1.28, 4.6);
 
 const dots = new THREE.Points(geo, new THREE.PointsMaterial({
@@ -522,14 +514,14 @@ function frame(now) {
   let angle, radius, tx, ty, tz;
   if (t < 5) {
     const k = smooth(t / 5);
-    angle = -0.32 + 0.64 * k; radius = BASE_R; tx = CEN.x; ty = CEN.y; tz = 0;
+    angle = -0.32 + 0.64 * k; radius = frameR(); tx = CEN.x; ty = CEN.y; tz = 0;
   } else if (t < 9.5) {
     const k = smooth((t - 5) / 4.5);
-    angle = 0.32 + 0.28 * k; radius = BASE_R + (NEAR_R - BASE_R) * k;
+    angle = 0.32 + 0.28 * k; radius = frameR() + (nearR() - frameR()) * k;
     tx = CEN.x + (lilyTarget.x - CEN.x) * k; ty = CEN.y + (lilyTarget.y - CEN.y) * k; tz = lilyTarget.z * k;
   } else {
     const k = smooth((t - 9.5) / 7.5);
-    angle = 0.60 - 0.92 * k; radius = NEAR_R + (BASE_R - NEAR_R) * k;
+    angle = 0.60 - 0.92 * k; radius = nearR() + (frameR() - nearR()) * k;
     tx = CEN.x + (lilyTarget.x - CEN.x) * (1 - k); ty = lilyTarget.y + (CEN.y - lilyTarget.y) * k; tz = lilyTarget.z * (1 - k);
   }
   camera.position.set(Math.sin(angle) * radius, ty + radius * 0.06, Math.cos(angle) * radius);
