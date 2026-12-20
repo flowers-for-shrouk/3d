@@ -246,12 +246,12 @@ function sectorPetal(o) {
 function roseGeo(rand) {
   const out = [];
   const rings = [
-    { n: 3, A: 0.95, r0: 0.02, L: 0.12, H: 0.40, tip: 0.08, cup: 0.05 },
-    { n: 4, A: 0.98, r0: 0.03, L: 0.19, H: 0.40, tip: 0.12, cup: 0.06 },
-    { n: 5, A: 1.00, r0: 0.04, L: 0.26, H: 0.38, tip: 0.16, cup: 0.07 },
-    { n: 5, A: 1.02, r0: 0.05, L: 0.32, H: 0.34, tip: 0.22, cup: 0.08 },
-    { n: 6, A: 1.05, r0: 0.05, L: 0.37, H: 0.28, tip: 0.28, cup: 0.09 },
-    { n: 7, A: 1.08, r0: 0.05, L: 0.40, H: 0.20, tip: 0.34, cup: 0.09 }
+    { n: 3, A: 0.95, r0: 0.02, L: 0.10, H: 0.46, tip: 0.06, cup: 0.05 },
+    { n: 4, A: 0.98, r0: 0.03, L: 0.16, H: 0.48, tip: 0.10, cup: 0.06 },
+    { n: 5, A: 1.00, r0: 0.04, L: 0.22, H: 0.47, tip: 0.14, cup: 0.07 },
+    { n: 5, A: 1.04, r0: 0.05, L: 0.27, H: 0.44, tip: 0.18, cup: 0.08 },
+    { n: 6, A: 1.06, r0: 0.05, L: 0.31, H: 0.38, tip: 0.24, cup: 0.09 },
+    { n: 7, A: 1.10, r0: 0.05, L: 0.34, H: 0.30, tip: 0.30, cup: 0.09 }
   ];
   rings.forEach((ring, r) => {
     for (let k = 0; k < ring.n; k++) {
@@ -288,7 +288,7 @@ function lilyGeo(rand) {
   return tintGeo(merged, (c, u, v) => {
     const edge = Math.abs(u * 2 - 1);
     const tip = Math.pow(v, 1.5);
-    const base = 0.50 + 0.34 * tip + 0.34 * Math.pow(edge, 2.6);
+    const base = 0.74 + 0.26 * tip + 0.30 * Math.pow(edge, 2.4);
     c.setRGB(base, base * (0.82 + 0.18 * edge), base * (0.86 + 0.14 * edge));
   });
 }
@@ -325,11 +325,11 @@ function leafGeo(rand) {
 function coneGeo() {
   const rings = 46, seg = 110;
   const pos = [], uv = [], idx = [];
-  const topY = 0.52, botY = -1.72;
+  const topY = 0.44, botY = -1.62;
   for (let i = 0; i <= rings; i++) {
     const t = i / rings;
     const y = lerp(botY, topY, t);
-    const rBase = 0.04 + 0.78 * Math.pow(t, 1.68);
+    const rBase = 0.035 + 0.66 * Math.pow(t, 1.62);
     for (let j = 0; j <= seg; j++) {
       const a = (j / seg) * TAU;
       const pleat = 1 + 0.052 * Math.cos(a * 11 + t * 2.4) + 0.02 * Math.cos(a * 23 - t * 5);
@@ -400,15 +400,15 @@ function bowGeo(rand) {
 function wingShape(kind) {
   const s = new THREE.Shape();
   if (kind === 'fore') {
-    s.moveTo(0, 0.02);
-    s.bezierCurveTo(0.16, 0.62, 0.86, 0.96, 1.34, 0.70);
-    s.bezierCurveTo(1.68, 0.52, 1.62, 0.06, 1.20, -0.14);
-    s.bezierCurveTo(0.86, -0.30, 0.34, -0.26, 0, -0.06);
+    s.moveTo(0.02, 0.06);
+    s.lineTo(1.36, 0.62);
+    s.bezierCurveTo(1.30, 0.30, 1.26, 0.10, 1.08, -0.06);
+    s.bezierCurveTo(0.86, -0.26, 0.40, -0.26, 0.04, -0.10);
   } else {
-    s.moveTo(0, -0.02);
-    s.bezierCurveTo(0.22, -0.34, 0.86, -0.52, 1.06, -0.82);
-    s.bezierCurveTo(1.16, -1.02, 0.88, -1.14, 0.58, -1.02);
-    s.bezierCurveTo(0.24, -0.88, 0.02, -0.42, 0, -0.08);
+    s.moveTo(0.03, -0.05);
+    s.bezierCurveTo(0.40, -0.28, 0.86, -0.30, 0.98, -0.52);
+    s.bezierCurveTo(1.10, -0.74, 0.86, -1.00, 0.60, -0.88);
+    s.bezierCurveTo(0.42, -0.98, 0.22, -0.74, 0.02, -0.16);
   }
   s.closePath();
   return s;
@@ -425,8 +425,8 @@ function wingGeo(kind, seg) {
   for (let i = 0; i < p.count; i++) {
     const d = Math.sqrt(p.getX(i) * p.getX(i) + p.getY(i) * p.getY(i)) / maxR;
     // bright iridescent core, near-black margin
-    const core = Math.pow(1 - d, 1.6);
-    c.setRGB(0.03 + 0.12 * core, 0.06 + 0.34 * core, 0.26 + 0.70 * core);
+    const core = Math.pow(1 - d, 1.9);
+    c.setRGB(0.01 + 0.08 * core, 0.02 + 0.26 * core, 0.08 + 0.66 * core);
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -435,11 +435,11 @@ function wingGeo(kind, seg) {
 
 /* ---------------------------------------------------------------- textures */
 const TEX = {
-  rose: glyphTexture('rose', { bg: '#481226', ink: '#e9a7c0', ink2: '#ffe4ee', rows: 12, rx: 3.4, ry: 4.8, seed: 3 }),
-  rose2: glyphTexture('rose', { bg: '#55172f', ink: '#f2b6cc', ink2: '#ffeaf2', rows: 10, rx: 3.6, ry: 5.0, seed: 11 }),
-  lily: glyphTexture('lily', { bg: '#96405c', ink: '#fff0f5', ink2: '#ffffff', rows: 11, rx: 3.0, ry: 4.4, seed: 5 }),
-  leaf: glyphTexture('green', { bg: '#0c2a19', ink: '#5cbb7c', ink2: '#a8e6bb', rows: 14, rx: 2.6, ry: 4.6, seed: 9 }),
-  paper: glyphTexture('shrouk', { bg: '#c9b3a7', ink: '#efe4dc', ink2: '#fdf7f3', rows: 22, rx: 6.0, ry: 3.2, seed: 13 }),
+  rose: glyphTexture('rose', { bg: '#4c1428', ink: '#f0b0c8', ink2: '#ffe6f0', rows: 10, rx: 1.5, ry: 2.2, seed: 3 }),
+  rose2: glyphTexture('rose', { bg: '#591a33', ink: '#f8c2d6', ink2: '#ffeff6', rows: 9, rx: 1.6, ry: 2.4, seed: 11 }),
+  lily: glyphTexture('lily', { bg: '#b5718a', ink: '#fff4f8', ink2: '#ffffff', rows: 11, rx: 1.6, ry: 2.4, seed: 5 }),
+  leaf: glyphTexture('green', { bg: '#0e3220', ink: '#6fcc8e', ink2: '#b6efc7', rows: 12, rx: 1.5, ry: 2.6, seed: 9 }),
+  paper: glyphTexture('shrouk', { bg: '#cbb6aa', ink: '#f0e6de', ink2: '#fdf8f4', rows: 18, rx: 4.0, ry: 2.4, seed: 13 }),
   bow: glyphTexture('shrouk', { bg: '#6d0f27', ink: '#f3a9bf', ink2: '#ffd6e2', rows: 16, rx: 3.2, ry: 2.0, seed: 17 })
 };
 
@@ -499,9 +499,9 @@ const mat = {
   stamen: new THREE.MeshStandardMaterial({ color: 0xf0f0ea, roughness: 0.6 }),
   anther: new THREE.MeshStandardMaterial({ color: 0xe08a2c, roughness: 0.5, emissive: 0x63290a, emissiveIntensity: 0.6 }),
   wing: new THREE.MeshPhysicalMaterial({
-    vertexColors: true, side: THREE.DoubleSide, metalness: 0.25, roughness: 0.28,
-    clearcoat: 1, clearcoatRoughness: 0.16, iridescence: 0.35, iridescenceIOR: 1.9,
-    emissive: 0x0b1a90, emissiveIntensity: 0.18
+    vertexColors: true, side: THREE.DoubleSide, metalness: 0.10, roughness: 0.42,
+    clearcoat: 0.35, clearcoatRoughness: 0.3, iridescence: 0.10, iridescenceIOR: 1.8,
+    emissive: 0x0a1a88, emissiveIntensity: 0.14
   }),
   body: new THREE.MeshStandardMaterial({ color: 0x0b1026, roughness: 0.42, metalness: 0.35 })
 };
@@ -598,9 +598,9 @@ for (const s of [-1, 1]) {
   ant.rotation.set(-0.6, 0, s * 0.4);
   fly.add(ant);
 }
-fly.position.set(0.86, 1.58, 1.20);
+fly.position.set(1.02, 1.86, 1.05);
 fly.rotation.set(0.10, -0.22, 0.05);
-fly.scale.setScalar(0.34);
+fly.scale.setScalar(0.40);
 scene.add(fly);
 
 /* sparks */
@@ -710,12 +710,12 @@ function frame(now) {
   bouquet.position.y = -0.16 + 0.035 * Math.sin(t * 0.9);
 
   // butterfly drift + flap
-  const flap = 0.52 + 0.34 * Math.sin(t * 3.6);
-  wingL.rotation.z = flap * 0.9;
-  wingR.rotation.z = -flap * 0.9;
-  fly.position.x = 0.86 + 0.18 * Math.sin(t * 0.5);
-  fly.position.y = 1.58 + 0.11 * Math.sin(t * 0.85 + 0.6);
-  fly.position.z = 1.20 + 0.10 * Math.cos(t * 0.4);
+  const flap = 0.30 + 0.20 * Math.sin(t * 3.6);
+  wingL.rotation.z = flap * 0.65;
+  wingR.rotation.z = -flap * 0.65;
+  fly.position.x = 1.02 + 0.14 * Math.sin(t * 0.5);
+  fly.position.y = 1.86 + 0.09 * Math.sin(t * 0.85 + 0.6);
+  fly.position.z = 1.05 + 0.07 * Math.cos(t * 0.4);
   fly.rotation.z = 0.06 + 0.10 * Math.sin(t * 0.7);
 
   // sparks twinkle
