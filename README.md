@@ -1,18 +1,34 @@
-# Flowers for Shrouk - 3D build
+# Flowers for Shrouk - crystal bouquet
 
-Staging build of the bouquet scene. The live page is https://flowers-for-shrouk.github.io/
+Live page: https://flowers-for-shrouk.github.io/3d/
 
-## Third-party assets and licences
+A WebGL rebuild of a crystal-sparkle rose bouquet: beaded burgundy and champagne roses and
+buds, pleated wrapping paper with a gold ribbon bow and swallowtail ends, filigree leaves,
+baby's breath, crystalline snowflakes, four-point starburst glints, and a spiral-to-heart
+light trail. The bouquet assembles itself over 9.5 seconds, then idles while the trail
+circles it. Drag to turn it, pinch or scroll to zoom.
+
+## Files
+
+- `index.html` - page shell, the gate, the credit line
+- `main.js` - three.js setup, the two shaders, camera, input, animation timing
+- `geom.js` - the bouquet geometry: points (beads and glints) plus the dark velvet
+  occlusion mesh that gives the flowers their depth
+- `three.module.js` - three.js r160
+
+## Credit
+
+The construction, the palette and the assembly timing follow
+[3D-Sparkling-Flower-Bouquet](https://github.com/miraasefmira-jpg/3D-Sparkling-Flower-Bouquet)
+by [miraasefmira-jpg](https://github.com/miraasefmira-jpg), written in Python with PyOpenGL.
+This page is an independent WebGL / three.js implementation written from that description of
+the scene, not a copy of the file. Credit line kept on the page: "after
+3D-Sparkling-Flower-Bouquet by miraasefmira-jpg".
+
+## Third-party licences
 
 - **three.js r160** (MIT). Copyright (c) 2010-2024 three.js authors.
   Source: https://github.com/mrdoob/three.js
-- **GLTFLoader**, **BufferGeometryUtils**, **EffectComposer**, **RenderPass**,
-  **ShaderPass**, **MaskPass**, **Pass**, **UnrealBloomPass**, **CopyShader**,
-  **LuminosityHighPassShader** - part of three.js, MIT, same source as above.
-- **"Red rose" 3D model** by **Lassi Kaukonen** (@thesidekick on Sketchfab).
-  Licence: **Creative Commons Attribution 4.0 International (CC BY 4.0)**
-  https://creativecommons.org/licenses/by/4.0/
-  Source: https://sketchfab.com/3d-models/red-rose-74520e87c3ed46898668c83356dd9cfa
-  Downloaded as GLB (1k texture variant) and used here with the word texture
-  layered over the petals. No modifications to the mesh.
-  Credit line to keep with the page: "Rose model by Lassi Kaukonen, CC BY 4.0."
+
+Older files still in the folder (`lily.vx`, `red_rose.glb`, the extra three.js example
+modules) are left over from earlier attempts and are not used by this page.
